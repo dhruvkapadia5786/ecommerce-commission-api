@@ -62,6 +62,8 @@ Commissions are immutable per-order records. When an admin changes an order to `
 
 Public registration creates agents only. Seed/bootstrap admin accounts outside the public route to prevent administrator self-registration.
 
+`POST /auth/login` is rate-limited to five attempts per minute per IP. The included in-memory limiter is appropriate for a single local process; replace it with a Redis-backed shared limiter when horizontally scaling.
+
 ## Git workflow
 
 Use `feature/ecommerce-commission-api`, make focused Conventional Commits, push each verified milestone, and open a PR to `main`. The PR must describe atomic order/commission handling, cancellation behavior, cache TTLs, and verification results.
