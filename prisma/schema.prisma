@@ -1,0 +1,88 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Agent {
+  id        String   @id @default(uuid())
+  name      String
+  email     String   @unique
+  password  String
+  role      Role     @default(agent)
+  parentId  String?
+  parent    Agent?   @relation("AgentHierarchy", fields: [parentId], references: [id], onDelete: NoAction)
+  children  Agent[]  @relation("AgentHierarchy")
+  orders    Order[]
+  commissions Commission[]
+  createdAt DateTime @default(now())
+}
+
+enum Role {
+  admin
+  agent
+}
+
+model Product {
+  id          String   @id @default(uuid())
+  name        String
+  description String?
+  category    String
+  basePrice   Float
+  stock       Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  orderItems  OrderItem[]
+}
+
+model Order {
+  id          String    @id @default(uuid())
+  agentId     String
+  agent       Agent     @relation(fields: [agentId], references: [id])
+  status      OrderStatus @default(pending)
+  totalAmount Float
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  items       OrderItem[]
+  commissions Commission[]
+}
+
+enum OrderStatus {
+  pending
+  confirmed
+  shipped
+  delivered
+  cancelled
+}
+
+model OrderItem {
+  id        String  @id @default(uuid())
+  orderId   String
+  order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product @relation(fields: [productId], references: [id])
+  quantity  Int
+  priceAtOrder Float
+}
+
+model Commission {
+  id        String   @id @default(uuid())
+  agentId   String
+  agent     Agent    @relation(fields: [agentId], references: [id])
+  fromOrderId String
+  order     Order    @relation(fields: [fromOrderId], references: [id])
+  level     Int
+  percentage Float
+  amount    Float
+  status    CommissionStatus @default(pending)
+  createdAt DateTime @default(now())
+}
+
+enum CommissionStatus {
+  pending
+  confirmed
+  reversed
+}
