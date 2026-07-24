@@ -1,17 +1,14 @@
-import { Request, Response, NextFunction } from "express";
-import { ZodSchema, ZodError } from "zod";
+import type { NextFunction, Request, Response } from "express";
+import type { ZodType } from "zod";
 
-export function validateBody(schema: ZodSchema) {
-  return (req: Request, res: Response, next: NextFunction): void => {
-    try {
-      schema.parse(req.body);
-      next();
-    } catch (error) {
-      if (error instanceof ZodError) {
-        res.status(400).json({ error: error.errors });
-        return;
-      }
-      next(error);
+export function validateBody<T>(schema: ZodType<T>) {
+  return (request: Request, _response: Response, next: NextFunction): void => {
+    const parsed = schema.safeParse(request.body);
+    if (!parsed.success) {
+      next(parsed.error);
+      return;
     }
+    request.body = parsed.data;
+    next();
   };
 }

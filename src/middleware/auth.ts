@@ -1,65 +1,43 @@
-import { Request, Response, NextFunction } from "express";
+import type { NextFunction, Request, Response } from "express";
+import { Role } from "@prisma/client";
 import jwt from "jsonwebtoken";
+import { AppError } from "../types/api-error";
 
-const JWT_SECRET = process.env.JWT_SECRET ?? "fallback-secret-change-in-production";
-
-interface JwtPayload {
-  id: string;
-  role: string;
+interface AccessTokenPayload extends jwt.JwtPayload {
+  sub: string;
+  role: Role;
 }
 
-export function authMiddleware(
-  req: Request,
-  res: Response,
-  next: NextFunction
-): void {
-  const authHeader = req.headers.authorization;
+function getJwtSecret(): string {
+  const secret = process.env.JWT_SECRET;
+  if (secret === undefined || secret.length < 32) throw new Error("JWT_SECRET must be at least 32 characters");
+  return secret;
+}
 
-  if (!authHeader || !authHeader.startsWith("Bearer ")) {
-    res.status(401).json({ error: "Access token required" });
+export function authenticate(request: Request, _response: Response, next: NextFunction): void {
+  const authorization = request.header("authorization");
+  if (authorization === undefined || !authorization.startsWith("Bearer ")) {
+    next(new AppError(401, "UNAUTHENTICATED", "A bearer access token is required"));
     return;
   }
-
-  const token = authHeader.split(" ")[1];
-
   try {
-    const decoded = jwt.verify(token, JWT_SECRET) as JwtPayload;
-    (req as AuthenticatedRequest).user = {
-      id: decoded.id,
-      role: decoded.role,
-    };
+    const payload = jwt.verify(authorization.slice(7), getJwtSecret());
+    if (typeof payload === "string" || typeof payload.sub !== "string" || (payload.role !== Role.ADMIN && payload.role !== Role.AGENT)) {
+      throw new AppError(401, "UNAUTHENTICATED", "Invalid access token");
+    }
+    request.auth = { agentId: payload.sub, role: payload.role };
     next();
-  } catch {
-    res.status(403).json({ error: "Invalid or expired token" });
+  } catch (error: unknown) {
+    next(error instanceof AppError ? error : new AppError(401, "UNAUTHENTICATED", "Invalid or expired access token"));
   }
 }
 
-export function adminOnly(
-  req: Request,
-  res: Response,
-  next: NextFunction
-): void {
-  const user = (req as AuthenticatedRequest).user;
-
-  if (!user || user.role !== "admin") {
-    res.status(403).json({ error: "Admin access required" });
-    return;
-  }
-
-  next();
-}
-
-export function agentOnly(
-  req: Request,
-  res: Response,
-  next: NextFunction
-): void {
-  const user = (req as AuthenticatedRequest).user;
-
-  if (!user || user.role !== "agent") {
-    res.status(403).json({ error: "Agent access required" });
-    return;
-  }
-
-  next();
+export function authorize(...roles: Role[]) {
+  return (request: Request, _response: Response, next: NextFunction): void => {
+    if (request.auth === undefined || !roles.includes(request.auth.role)) {
+      next(new AppError(403, "FORBIDDEN", "You do not have permission to perform this action"));
+      return;
+    }
+    next();
+  };
 }
