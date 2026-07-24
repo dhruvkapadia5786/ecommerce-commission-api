@@ -1,22 +1,17 @@
 import { CommissionStatus, Prisma, type PrismaClient } from "@prisma/client";
-
-const COMMISSION_LEVELS = [
-  { level: 1, percentage: new Prisma.Decimal(5), rate: new Prisma.Decimal("0.05") },
-  { level: 2, percentage: new Prisma.Decimal(3), rate: new Prisma.Decimal("0.03") },
-  { level: 3, percentage: new Prisma.Decimal(1), rate: new Prisma.Decimal("0.01") },
-] as const;
+import { commissionAmount, commissionRules } from "./commission-rules";
 
 type TransactionClient = Prisma.TransactionClient;
 
 export async function createCommissions(transaction: TransactionClient, orderId: string, sellingAgentId: string, totalAmount: Prisma.Decimal): Promise<void> {
   let currentAgentId = sellingAgentId;
   const visited = new Set<string>([sellingAgentId]);
-  for (const rule of COMMISSION_LEVELS) {
+  for (const rule of commissionRules) {
     const current = await transaction.agent.findUnique({ where: { id: currentAgentId }, select: { parentId: true } });
     const parentId = current?.parentId;
     if (parentId === null || parentId === undefined || visited.has(parentId)) break;
     visited.add(parentId);
-    await transaction.commission.create({ data: { agentId: parentId, fromOrderId: orderId, level: rule.level, percentage: rule.percentage, amount: totalAmount.mul(rule.rate).toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP) } });
+    await transaction.commission.create({ data: { agentId: parentId, fromOrderId: orderId, level: rule.level, percentage: rule.percentage, amount: commissionAmount(totalAmount, rule.rate) } });
     currentAgentId = parentId;
   }
 }
