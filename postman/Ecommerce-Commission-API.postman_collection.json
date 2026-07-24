@@ -1,0 +1,24 @@
+{
+  "info": { "name": "E-commerce Commission API", "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json" },
+  "variable": [{ "key": "baseUrl", "value": "http://localhost:3000" }, { "key": "adminToken", "value": "" }, { "key": "agentToken", "value": "" }],
+  "item": [
+    { "name": "Auth", "item": [
+      { "name": "Register Agent", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"name\": \"Agent\",\n  \"email\": \"agent@example.com\",\n  \"password\": \"change-me-123\"\n}" }, "url": "{{baseUrl}}/auth/register" } },
+      { "name": "Login", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"email\": \"agent@example.com\",\n  \"password\": \"change-me-123\"\n}" }, "url": "{{baseUrl}}/auth/login" } }
+    ] },
+    { "name": "Products", "item": [
+      { "name": "List Products", "request": { "method": "GET", "url": "{{baseUrl}}/products?category=electronics" } },
+      { "name": "Create Product", "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"name\": \"Headphones\",\n  \"category\": \"electronics\",\n  \"basePrice\": 1999.00,\n  \"stock\": 10\n}" }, "url": "{{baseUrl}}/products" } }
+    ] },
+    { "name": "Pricing", "item": [{ "name": "Get Rates", "request": { "method": "GET", "url": "{{baseUrl}}/pricing/rates" } }] },
+    { "name": "Orders", "item": [
+      { "name": "Create Order", "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{agentToken}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"items\": [{ \"productId\": \"PRODUCT_UUID\", \"quantity\": 1 }]\n}" }, "url": "{{baseUrl}}/orders" } },
+      { "name": "My Orders", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{agentToken}}" }], "url": "{{baseUrl}}/orders/my" } },
+      { "name": "Cancel Order", "request": { "method": "PATCH", "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{ \"status\": \"CANCELLED\" }" }, "url": "{{baseUrl}}/orders/ORDER_UUID/status" } }
+    ] },
+    { "name": "Commissions", "item": [
+      { "name": "My Commissions", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{agentToken}}" }], "url": "{{baseUrl}}/commissions/my" } },
+      { "name": "Commission Summary", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{agentToken}}" }], "url": "{{baseUrl}}/commissions/summary" } }
+    ] }
+  ]
+}
