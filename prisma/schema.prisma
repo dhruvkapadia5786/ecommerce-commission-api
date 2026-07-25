@@ -11,19 +11,22 @@ model Agent {
   id        String   @id @default(uuid())
   name      String
   email     String   @unique
-  password  String
-  role      Role     @default(agent)
+  passwordHash String
+  role      Role     @default(AGENT)
   parentId  String?
-  parent    Agent?   @relation("AgentHierarchy", fields: [parentId], references: [id], onDelete: NoAction)
+  parent    Agent?   @relation("AgentHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
   children  Agent[]  @relation("AgentHierarchy")
-  orders    Order[]
-  commissions Commission[]
+  placedOrders Order[] @relation("OrderPlacingAgent")
+  commissions Commission[] @relation("CommissionRecipient")
   createdAt DateTime @default(now())
+
+  @@index([parentId])
+  @@index([role])
 }
 
 enum Role {
-  admin
-  agent
+  ADMIN
+  AGENT
 }
 
 model Product {
@@ -31,31 +34,36 @@ model Product {
   name        String
   description String?
   category    String
-  basePrice   Float
+  basePrice   Decimal  @db.Decimal(12, 2)
   stock       Int      @default(0)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   orderItems  OrderItem[]
+
+  @@index([category])
 }
 
 model Order {
   id          String    @id @default(uuid())
   agentId     String
-  agent       Agent     @relation(fields: [agentId], references: [id])
-  status      OrderStatus @default(pending)
-  totalAmount Float
+  agent       Agent     @relation("OrderPlacingAgent", fields: [agentId], references: [id], onDelete: Restrict)
+  status      OrderStatus @default(PENDING)
+  totalAmount Decimal @db.Decimal(12, 2)
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
   items       OrderItem[]
   commissions Commission[]
+
+  @@index([agentId, createdAt])
+  @@index([status])
 }
 
 enum OrderStatus {
-  pending
-  confirmed
-  shipped
-  delivered
-  cancelled
+  PENDING
+  CONFIRMED
+  SHIPPED
+  DELIVERED
+  CANCELLED
 }
 
 model OrderItem {
@@ -63,26 +71,33 @@ model OrderItem {
   orderId   String
   order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
   productId String
-  product   Product @relation(fields: [productId], references: [id])
+  product   Product @relation(fields: [productId], references: [id], onDelete: Restrict)
   quantity  Int
-  priceAtOrder Float
+  priceAtOrder Decimal @db.Decimal(12, 2)
+
+  @@unique([orderId, productId])
+  @@index([productId])
 }
 
 model Commission {
   id        String   @id @default(uuid())
   agentId   String
-  agent     Agent    @relation(fields: [agentId], references: [id])
+  agent     Agent    @relation("CommissionRecipient", fields: [agentId], references: [id], onDelete: Restrict)
   fromOrderId String
-  order     Order    @relation(fields: [fromOrderId], references: [id])
+  order     Order    @relation(fields: [fromOrderId], references: [id], onDelete: Cascade)
   level     Int
-  percentage Float
-  amount    Float
-  status    CommissionStatus @default(pending)
+  percentage Decimal @db.Decimal(5, 2)
+  amount    Decimal @db.Decimal(12, 2)
+  status    CommissionStatus @default(PENDING)
   createdAt DateTime @default(now())
+
+  @@unique([fromOrderId, agentId])
+  @@index([agentId, status, createdAt])
+  @@index([fromOrderId])
 }
 
 enum CommissionStatus {
-  pending
-  confirmed
-  reversed
+  PENDING
+  CONFIRMED
+  REVERSED
 }
